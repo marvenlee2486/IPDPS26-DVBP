@@ -5,12 +5,19 @@ import subprocess
 import concurrent.futures
 import os 
 import multiprocessing
+from pathlib import Path
 
 
-### Note: Adjust max_concurrent_processes based on your system capabilities
-MAX_CONCURRENT_PROCESSES = multiprocessing.cpu_count()
+REPO_ROOT = Path(__file__).resolve().parent
+BUILD_DIR = REPO_ROOT / "build"
 
-vmType = pd.read_csv("data/vmType.csv")
+# Each simulation preallocates 10 million physical-machine slots.  Start
+# conservatively and raise this only after checking available RAM.
+MAX_CONCURRENT_PROCESSES = max(
+    1, int(os.environ.get("DVBP_MAX_CONCURRENT_PROCESSES", "1"))
+)
+
+vmType = pd.read_csv(REPO_ROOT / "data" / "vmType.csv")
 
 # %%
 mapping = {}
@@ -43,12 +50,11 @@ print(len(validIds))
 ## Reorder so that larger instances is scheduled first. By using this sequence will reduce generating time
 validIds = [12, 31, 8, 16, 11, 23, 6, 34, 3, 22, 1, 9, 30, 24, 27, 26, 25, 2, 7, 15, 14, 5, 28, 19, 32, 0, 4, 10, 18]
 
-cd build
 # %%
 ## Normal + error (log normal)
 processes = []
 
-dict = {
+ALGORITHM_NAMES = {
     11: "BestFit_L1",
     12: "BestFit_L2",
     13: "BestFit_Linf",
@@ -81,24 +87,25 @@ dict = {
     1000: "lowerbound"
 }
 
-def run_process(machineId, sch, error = 0, seed = 0):
-    path = "generated/Results"
+
+def output_directory(error=0, seed=0):
+    name = "Results"
     if error != 0:
-        path += "_e_log" + str(error)
+        name += "_e_log" + str(error)
     if seed != 0:
-        path += "_s" + str(seed)
-    path += "/"
+        name += "_s" + str(seed)
+
+    (REPO_ROOT / "generated" / name).mkdir(parents=True, exist_ok=True)
+    return f"generated/{name}"
+
+
+def run_process(machineId, sch, error = 0, seed = 0):
+    path = output_directory(error, seed)
+    fileName = path + "/" + ALGORITHM_NAMES[sch] + "_pId_" + str(machineId)
     
-    if not os.path.isdir("../generated"):
-        os.mkdir("../generated")
-    if not os.path.isdir("../" + path):
-        os.mkdir("../" + path)
-    
-    fileName = path + dict[sch] + "_pId_" + str(machineId)
-    
-    print("For Physical Machine Id ", machineId, "Run", dict[sch], seed)
+    print("For Physical Machine Id ", machineId, "Run", ALGORITHM_NAMES[sch], seed)
     command = ["./dvbp", "-o", fileName, "-m", str(machineId), "-s", str(sch), "-e", str(error), "-r",  str(seed)]
-    subprocess.run(command)
+    subprocess.run(command, cwd=BUILD_DIR, check=True)
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CONCURRENT_PROCESSES) as executor:
     futures = []
@@ -120,23 +127,12 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CONCURRENT_PROCESSES)
 
 # %%
 def run_process_with_parameter(machineId, sch, parameter, error = 0, seed = 0):
-    path = "generated/Results"
-    if error != 0:
-        path += "_e_log" + str(error)
-    if seed != 0:
-        path += "_s" + str(seed)
-    path += "/"
+    path = output_directory(error, seed)
+    fileName = path + "/" + ALGORITHM_NAMES[sch] + "_p" + str(parameter) + "_pId_" + str(machineId)
     
-    if not os.path.isdir("../generated"):
-        os.mkdir("../generated")
-    if not os.path.isdir("../" + path):
-        os.mkdir("../" + path)
-    
-    fileName = path + dict[sch] + "_p" + str(parameter) + "_pId_" + str(machineId)
-    
-    print("For Physical Machine Id ", machineId, "Run", dict[sch], seed)
+    print("For Physical Machine Id ", machineId, "Run", ALGORITHM_NAMES[sch], seed)
     command = ["./dvbp", "-o", fileName, "-m", str(machineId), "-s", str(sch), "-e", str(error), "-r",  str(seed), "-p", str(parameter)]
-    subprocess.run(command)
+    subprocess.run(command, cwd=BUILD_DIR, check=True)
 
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CONCURRENT_PROCESSES) as executor:
@@ -151,5 +147,4 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CONCURRENT_PROCESSES)
     for future in concurrent.futures.as_completed(futures):
         future.result()
  
-
 

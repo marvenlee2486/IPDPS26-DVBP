@@ -180,5 +180,8 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/python
 
 generated/
+analyzer/
+data/
+AzurePackingTraceV1.zip
 
 *.DS_Store

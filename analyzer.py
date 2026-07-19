@@ -5,9 +5,17 @@ import numpy as np
 from textwrap import wrap
 import concurrent
 import multiprocessing
+import os
+from pathlib import Path
 from scipy import stats
-### Note: Adjust max_concurrent_processes based on your system capabilities
-MAX_CONCURRENT_PROCESSES = multiprocessing.cpu_count()
+
+REPO_ROOT = Path(__file__).resolve().parent
+os.chdir(REPO_ROOT)
+(REPO_ROOT / "analyzer").mkdir(exist_ok=True)
+
+MAX_CONCURRENT_PROCESSES = max(
+    1, int(os.environ.get("DVBP_MAX_CONCURRENT_PROCESSES", "1"))
+)
 
 # %% [markdown]
 # # Read Required files
@@ -71,8 +79,8 @@ NRT = ["NRT", "PrioritizedNRT"]
 clairalgo = ["Classifybydeparture", "Classifybyduration","Reduced_HA", "LA", "Greedy", "PrioritizedNRT"]
 learningalgo = ["RCP", "LA",  "Greedy", "PrioritizedNRT"]
 lower = ["lowerbound"]
-CBDU = ["Classifybyduration_p_" + str(p) for p in [1.25, 1.5, 2, 3, 4, 5, 8]]
-CBDE = ["Classifybydeparture_p_" + str(p) for p in [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8]]
+CBDU = ["Classifybyduration_p" + str(p) for p in [1.25, 1.5, 2, 3, 4, 5, 8]]
+CBDE = ["Classifybydeparture_p" + str(p) for p in [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8]]
 
 # %%
 ## Read CBD two.
@@ -95,8 +103,8 @@ def analyse(algo, machineId, idx):
         if not valid(data):
             print(machineId, algo, "Validate Failed")
             return
-    except:
-        print(machineId, algo, "Got Problem")
+    except Exception as exp:
+        print(machineId, algo, "Got Problem", exp)
         return 
     # print(algo)
     activeTimeCB[algo][idx] = calculate_active_time(data)
@@ -204,17 +212,6 @@ for e in error_log:
     temp['pId'] = validIds 
     activeTime = pd.concat([activeTime, temp]).reset_index(drop = True)
 activeTime
-
-# %%
-activeTimetemp = activeTime.copy()
-activeTimetemp['pId'] = 1
-for column in activeTimetemp.columns:
-    if column == 'pId':
-        continue
-    if column == 'error':
-        continue
-    activeTimetemp[column] = activeTimetemp[column] - [1,1]
-activeTime = pd.concat([activeTime, activeTimetemp]).reset_index(drop = True)
 
 # %%
 activeTimeCB_df = pd.DataFrame(activeTimeCB)
@@ -480,7 +477,7 @@ for k in plot_df.columns:
 plt.plot(plot_df['error'], [firstfitmean for _ in plot_df['error']], '--', label='FirstFit', color='black')
 # plt.title("Results of Clairvoyant Algorithm across multiplicative error")
 plt.legend()
-plt.xlabel("Standard Deviation of natural logarithm of prediction error, $\sigma$")
+plt.xlabel(r"Standard Deviation of natural logarithm of prediction error, $\sigma$")
 plt.ylabel("Mean Performance Ratio")
 plt.savefig("analyzer/figure9.png", bbox_inches='tight')
 
@@ -497,7 +494,7 @@ for k in plot_df.columns:
 plt.plot(plot_df['error'], [firstfitmean for _ in plot_df['error']], '--', label='FirstFit', color='black')
 # plt.title("Results of Clairvoyant Algorithm across multiplicative error")
 plt.legend()
-plt.xlabel("Standard Deviation of natural logarithm of prediction error, $\sigma$")
+plt.xlabel(r"Standard Deviation of natural logarithm of prediction error, $\sigma$")
 plt.ylabel("Mean Performance Ratio")
 plt.savefig("analyzer/figure10.png", bbox_inches='tight')
 
@@ -513,7 +510,7 @@ for algo in run_algo:
     plt.plot(plot_df['error'], mean_df[algo], 'x-', label = present_name[algo], color = algorithm_colors[algo])
 
 plt.legend()
-plt.xlabel("Standard Deviation of natural logarithm of prediction error, $\sigma$")
+plt.xlabel(r"Standard Deviation of natural logarithm of prediction error, $\sigma$")
 plt.ylabel("Mean Performance Ratio")
 #plt.ylim(bottom = 1, top = 1.3)
 #plt.xlim(left = 1, right = 100000)
@@ -532,11 +529,9 @@ for k in plot_df.columns:
 plt.plot(plot_df['error'], [firstfitmean for _ in plot_df['error']], '--', label='FirstFit', color='black')
 # plt.title("Results of Clairvoyant Algorithm across multiplicative error")
 plt.legend()
-plt.xlabel("Standard Deviation of natural logarithm of prediction error, $\sigma$")
+plt.xlabel(r"Standard Deviation of natural logarithm of prediction error, $\sigma$")
 plt.ylabel("Mean Performance Ratio")
 plt.savefig("analyzer/figure12.png", bbox_inches='tight')
 
 plt.show()
-
-
 
